@@ -1,210 +1,200 @@
-import "dotenv/config";
-import { PrismaClient } from "../generated/prisma/client.js";
-import { PrismaPg } from "@prisma/adapter-pg";
+
+import 'dotenv/config';
+
+import { Pool } from 'pg';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../generated/prisma/client.js';
 
 const connectionString = process.env.DATABASE_URL;
 
 if (!connectionString) {
-  throw new Error("DATABASE_URL is not configured");
+  throw new Error('DATABASE_URL is not defined in .env');
 }
 
-const adapter = new PrismaPg({ connectionString });
+const pool = new Pool({
+  connectionString,
+  max: 1,
+  connectionTimeoutMillis: 30000,
+});
+
+const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  console.log("Starting database seeding...");
+  console.log('Starting database seeding...');
 
-  // 1. Create or find four genres
-  const fiction = await prisma.genre.upsert({
-    where: { name: "Fiction" },
-    update: {},
-    create: {
-      name: "Fiction",
-      description: "Imaginative stories and novels.",
-    },
-  });
-
-  const science = await prisma.genre.upsert({
-    where: { name: "Science" },
-    update: {},
-    create: {
-      name: "Science",
-      description: "Scientific discoveries and knowledge.",
-    },
-  });
-
-  const technology = await prisma.genre.upsert({
-    where: { name: "Technology" },
-    update: {},
-    create: {
-      name: "Technology",
-      description: "Computers, programming and modern technology.",
-    },
-  });
-
-  const history = await prisma.genre.upsert({
-    where: { name: "History" },
-    update: {},
-    create: {
-      name: "History",
-      description: "Historical events and civilizations.",
-    },
-  });
-
-  // 2. Create 16 books distributed across four genres
-  const books = [
-    // Fiction books
+  // 1. Create at least four genres
+  const genres = [
     {
-      title: "Things Fall Apart",
-      author: "Chinua Achebe",
-      isbn: "9780385474542",
-      publishedYear: 1958,
-      availableCopies: 5,
-      genreId: fiction.id,
+      name: 'Fiction',
+      description: 'Imaginary stories and narratives',
     },
     {
-      title: "The River Between",
-      author: "Ngugi wa Thiong'o",
-      isbn: "9780435905484",
-      publishedYear: 1965,
-      availableCopies: 4,
-      genreId: fiction.id,
+      name: 'Science',
+      description: 'Scientific knowledge and discoveries',
     },
     {
-      title: "Animal Farm",
-      author: "George Orwell",
-      isbn: "9780451526342",
-      publishedYear: 1945,
-      availableCopies: 3,
-      genreId: fiction.id,
+      name: 'Technology',
+      description: 'Computers, programming and technology',
     },
     {
-      title: "The Great Gatsby",
-      author: "F. Scott Fitzgerald",
-      isbn: "9780743273565",
-      publishedYear: 1925,
-      availableCopies: 2,
-      genreId: fiction.id,
-    },
-
-    // Science books
-    {
-      title: "A Brief History of Time",
-      author: "Stephen Hawking",
-      isbn: "9780553380163",
-      publishedYear: 1988,
-      availableCopies: 4,
-      genreId: science.id,
-    },
-    {
-      title: "The Selfish Gene",
-      author: "Richard Dawkins",
-      isbn: "9780198788607",
-      publishedYear: 1976,
-      availableCopies: 3,
-      genreId: science.id,
-    },
-    {
-      title: "Cosmos",
-      author: "Carl Sagan",
-      isbn: "9780345539434",
-      publishedYear: 1980,
-      availableCopies: 5,
-      genreId: science.id,
-    },
-    {
-      title: "The Origin of Species",
-      author: "Charles Darwin",
-      isbn: "9781509827695",
-      publishedYear: 1859,
-      availableCopies: 2,
-      genreId: science.id,
-    },
-
-    // Technology books
-    {
-      title: "Clean Code",
-      author: "Robert C. Martin",
-      isbn: "9780132350884",
-      publishedYear: 2008,
-      availableCopies: 5,
-      genreId: technology.id,
-    },
-    {
-      title: "The Pragmatic Programmer",
-      author: "Andrew Hunt and David Thomas",
-      isbn: "9780135957059",
-      publishedYear: 1999,
-      availableCopies: 3,
-      genreId: technology.id,
-    },
-    {
-      title: "Introduction to Algorithms",
-      author: "Thomas H. Cormen",
-      isbn: "9780262046305",
-      publishedYear: 2022,
-      availableCopies: 2,
-      genreId: technology.id,
-    },
-    {
-      title: "Computer Networking",
-      author: "Andrew S. Tanenbaum",
-      isbn: "9780132126953",
-      publishedYear: 2010,
-      availableCopies: 4,
-      genreId: technology.id,
-    },
-
-    // History books
-    {
-      title: "The Art of War",
-      author: "Sun Tzu",
-      isbn: "9781590302255",
-      publishedYear: -500,
-      availableCopies: 3,
-      genreId: history.id,
-    },
-    {
-      title: "Guns, Germs, and Steel",
-      author: "Jared Diamond",
-      isbn: "9780393354324",
-      publishedYear: 1997,
-      availableCopies: 4,
-      genreId: history.id,
-    },
-    {
-      title: "The History of Kenya",
-      author: "W. R. Ochieng",
-      isbn: "9780435923533",
-      publishedYear: 1985,
-      availableCopies: 3,
-      genreId: history.id,
-    },
-    {
-      title: "The Diary of a Young Girl",
-      author: "Anne Frank",
-      isbn: "9780553296983",
-      publishedYear: 1947,
-      availableCopies: 2,
-      genreId: history.id,
+      name: 'History',
+      description: 'Historical events and civilizations',
     },
   ];
 
-  await prisma.book.createMany({
+  // Create genres or update existing ones
+  const createdGenres = await Promise.all(
+    genres.map((genre) =>
+      prisma.genre.upsert({
+        where: { name: genre.name },
+        update: { description: genre.description },
+        create: genre,
+      }),
+    ),
+  );
+
+  const genreMap = Object.fromEntries(
+    createdGenres.map((genre) => [genre.name, genre.id]),
+  );
+
+  console.log(`${createdGenres.length} genres created or verified.`);
+
+  // 2. Create at least 15 books distributed across the genres
+  const books = [
+    // Fiction
+    {
+      title: 'The Great Gatsby',
+      author: 'F. Scott Fitzgerald',
+      isbn: '9780743273565',
+      genreId: genreMap.Fiction,
+    },
+    {
+      title: 'Things Fall Apart',
+      author: 'Chinua Achebe',
+      isbn: '9780385474542',
+      genreId: genreMap.Fiction,
+    },
+    {
+      title: 'Animal Farm',
+      author: 'George Orwell',
+      isbn: '9780451526342',
+      genreId: genreMap.Fiction,
+    },
+    {
+      title: 'The Hobbit',
+      author: 'J.R.R. Tolkien',
+      isbn: '9780547928227',
+      genreId: genreMap.Fiction,
+    },
+    {
+      title: 'Pride and Prejudice',
+      author: 'Jane Austen',
+      isbn: '9780141439518',
+      genreId: genreMap.Fiction,
+    },
+
+    // Science
+    {
+      title: 'A Brief History of Time',
+      author: 'Stephen Hawking',
+      isbn: '9780553380163',
+      genreId: genreMap.Science,
+    },
+    {
+      title: 'The Selfish Gene',
+      author: 'Richard Dawkins',
+      isbn: '9780198788607',
+      genreId: genreMap.Science,
+    },
+    {
+      title: 'Cosmos',
+      author: 'Carl Sagan',
+      isbn: '9780345539434',
+      genreId: genreMap.Science,
+    },
+    {
+      title: 'The Origin of Species',
+      author: 'Charles Darwin',
+      isbn: '9781509827695',
+      genreId: genreMap.Science,
+    },
+    {
+      title: 'A Short History of Nearly Everything',
+      author: 'Bill Bryson',
+      isbn: '9780767908184',
+      genreId: genreMap.Science,
+    },
+
+    // Technology
+    {
+      title: 'Clean Code',
+      author: 'Robert C. Martin',
+      isbn: '9780132350884',
+      genreId: genreMap.Technology,
+    },
+    {
+      title: 'The Pragmatic Programmer',
+      author: 'Andrew Hunt',
+      isbn: '9780135957059',
+      genreId: genreMap.Technology,
+    },
+    {
+      title: 'Introduction to Algorithms',
+      author: 'Thomas H. Cormen',
+      isbn: '9780262046305',
+      genreId: genreMap.Technology,
+    },
+    {
+      title: 'The Art of Computer Programming',
+      author: 'Donald Knuth',
+      isbn: '9780201896831',
+      genreId: genreMap.Technology,
+    },
+
+    // History
+    {
+      title: 'The Diary of a Young Girl',
+      author: 'Anne Frank',
+      isbn: '9780553296983',
+      genreId: genreMap.History,
+    },
+    {
+      title: 'Guns, Germs, and Steel',
+      author: 'Jared Diamond',
+      isbn: '9780393354324',
+      genreId: genreMap.History,
+    },
+    {
+      title: 'Long Walk to Freedom',
+      author: 'Nelson Mandela',
+      isbn: '9780316548182',
+      genreId: genreMap.History,
+    },
+    {
+      title: 'The History of the Ancient World',
+      author: 'Susan Wise Bauer',
+      isbn: '9780393059748',
+      genreId: genreMap.History,
+    },
+  ];
+
+  // Insert books without duplicating existing ISBNs
+  const result = await prisma.book.createMany({
     data: books,
     skipDuplicates: true,
   });
 
-  console.log("Seeding completed successfully!");
-  console.log("4 genres created or verified.");
-  console.log("16 books inserted or already present.");
+  console.log(`${result.count} new books inserted.`);
+  console.log('Database seeding completed successfully!');
 }
 
 main()
   .catch((error) => {
-    console.error("Seeding failed:", error);
+    console.error('Seeding failed:', error);
     process.exitCode = 1;
   })
   .finally(async () => {
     await prisma.$disconnect();
+    await pool.end();
   });

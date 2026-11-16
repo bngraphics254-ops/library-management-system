@@ -1,8 +1,8 @@
-
 generator client {
   provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  output   = "../generated/prisma"
 }
+
 datasource db {
   provider = "postgresql"
 }
@@ -13,7 +13,7 @@ enum Role {
   LIBRARIAN
 }
 
-// Users
+// User model
 model User {
   id        Int      @id @default(autoincrement())
   name      String
@@ -21,29 +21,35 @@ model User {
   password  String
   role      Role     @default(PATRON)
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
-// Book genres
+// Genre model
 model Genre {
   id          Int      @id @default(autoincrement())
   name        String   @unique
   description String?
   books       Book[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
-// Books
+// Book model
 model Book {
-  id              Int      @id @default(autoincrement())
-  title           String
-  author          String
-  isbn            String   @unique
-  description     String?
-  publishedYear   Int?
-  availableCopies Int      @default(1)
+  id          Int      @id @default(autoincrement())
+  title       String
+  author      String
+  isbn        String   @unique
+  description String?
+  publishedAt DateTime?
 
-  // Foreign key relationship
-  genreId Int
-  genre   Genre @relation(fields: [genreId], references: [id])
+  // Total number of copies owned by the library
+  totalCopies Int      @default(1)
 
-  createdAt DateTime @default(now())
+  // Foreign key connecting Book to Genre
+  genreId     Int
+  genre       Genre    @relation(fields: [genreId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
