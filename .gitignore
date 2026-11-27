@@ -1,4 +1,8 @@
-api/.env
-api/node_modules/
-api/dist/
-api/generated/
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+coverage/
+.DS_Store
+*.log
